@@ -1,0 +1,9 @@
+pandas
+openpyxl
+openai
+pdfplumber
+pyyaml
+streamlit
+python-dotenv
+streamlit
+python-dotenv

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Dictionnaire français / arabe tchadien</title>
+<style>
+  :root {
+    --paper: #FAF6ED;
+    --ink: #2B2420;
+    --muted: #7A7266;
+    --border: #DCD4C2;
+    --accent: #2F5D62;
+    --accent-dark: #1F4145;
+    --danger: #A32D2D;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px;
+  }
+  .wrap { max-width: 720px; width: 100%; }
+  h1 {
+    font-family: Georgia, "Iowan Old Style", serif;
+    font-size: 26px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+
+  /* Dropzone */
+  #dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    background: #fff;
+    transition: border-color .15s;
+  }
+  #dropzone.drag { border-color: var(--accent); }
+  #dropzone p { margin: 10px 0 2px; font-size: 14px; }
+  #dropzone .hint { color: var(--muted); font-size: 12px; }
+  #file-input { display: none; }
+
+  /* Provider select */
+  .provider-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    align-items: center;
+  }
+  .provider-row label {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .provider-row select {
+    flex: 1;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  /* OCR option */
+  .ocr-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .ocr-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+  .ocr-row label {
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .ocr-status {
+    font-size: 12px;
+    margin-top: 6px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .ocr-status.ok { background: #E6F0EA; color: var(--accent); }
+  .ocr-status.missing { background: #FBEAEA; color: var(--danger); }
+
+  /* Bouton */
+  button#launch {
+    margin-top: 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  button#launch:hover { background: var(--accent-dark); }
+  button#launch:disabled { background: #ccc; cursor: not-allowed; color: #888; }
+
+  /* Status & Error */
+  #status {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+    display: none;
+  }
+  #status.active { display: block; }
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #error {
+    margin-top: 16px;
+    background: #FBEAEA;
+    color: var(--danger);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    display: none;
+  }
+
+  /* Results */
+  #result {
+    margin-top: 24px;
+    display: none;
+  }
+  #result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  #result-header span { font-size: 14px; font-weight: 600; }
+  a.dl-btn {
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 6px;
+  }
+  a.dl-btn:hover { background: var(--accent-dark); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { background: #F2ECDD; font-weight: 600; }
+  tbody tr:nth-child(even) { background: #FBF8F0; }
+  #table-wrap { max-height: 340px; overflow-y: auto; border-radius: 8px; }
+
+  .stats {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .stats span { color: var(--muted); }
+  .stats strong { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dictionnaire français / arabe tchadien</h1>
+  <p class="subtitle">Dépose un fichier .pdf ou .txt, récupère un .xlsx à 2 colonnes.</p>
+
+  <div id="dropzone">
+    <p>📂 Clique pour choisir un fichier, ou dépose-le ici</p>
+    <p class="hint">.pdf ou .txt</p>
+    <input type="file" id="file-input" accept=".pdf,.txt" />
+  </div>
+
+  <!-- Provider selection -->
+  <div class="provider-row">
+    <label for="provider">Fournisseur LLM</label>
+    <select id="provider" name="provider">
+      <option value="">Tous les providers (rotation)</option>
+      <option value="groq-1">Groq 1</option>
+      <option value="groq-2">Groq 2</option>
+    </select>
+  </div>
+
+  <!-- OCR option -->
+  <div class="ocr-row">
+    <input type="checkbox" id="use_ocr" name="use_ocr" checked>
+    <label for="use_ocr">Utiliser l'OCR pour les PDF scannés</label>
+  </div>
+  <div class="ocr-status ok">✅ OCR disponible (Tesseract installé)</div>
+
+  <button type="submit" id="launch">🚀 Lancer l'extraction</button>
+
+  <div id="status"><span class="spinner"></span><span id="status-text">Traitement en cours…</span></div>
+  <div id="error"></div>
+
+  <div id="result">
+    <div id="result-header">
+      <span id="result-title"></span>
+      <a id="dl-link" class="dl-btn" href="#">Télécharger le .xlsx</a>
+    </div>
+    <div class="stats">
+      <span>Entrées : <strong id="stat-entries">0</strong></span>
+      <span>Erreurs : <strong id="stat-errors">0</strong></span>
+    </div>
+    <div id="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Français</th><th>Traduction (arabe tchadien)</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("file-input");
+const statusEl = document.getElementById("status");
+const statusText = document.getElementById("status-text");
+const errorEl = document.getElementById("error");
+const resultEl = document.getElementById("result");
+const resultTitle = document.getElementById("result-title");
+const dlLink = document.getElementById("dl-link");
+const tbody = document.getElementById("tbody");
+const launchBtn = document.getElementById("launch");
+const providerSelect = document.getElementById("provider");
+const useOcr = document.getElementById("use_ocr");
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("drag");
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", (e) => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+launchBtn.addEventListener("click", () => {
+  if (fileInput.files.length) handleFile(fileInput.files[0]);
+});
+
+function showError(msg) {
+  errorEl.textContent = msg;
+  errorEl.style.display = "block";
+}
+function clearError() {
+  errorEl.style.display = "none";
+  errorEl.textContent = "";
+}
+
+async function handleFile(file) {
+  clearError();
+  resultEl.style.display = "none";
+  statusEl.classList.add("active");
+  statusText.textContent = `Traitement de "${file.name}" en cours... (peut prendre 1-2 minutes)`;
+  launchBtn.disabled = true;
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("provider", providerSelect.value);
+  formData.append("use_ocr", useOcr.checked ? "on" : "off");
+
+  try {
+    const resp = await fetch("/process", { method: "POST", body: formData });
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      showError(data.error || "Une erreur est survenue.");
+      statusEl.classList.remove("active");
+      launchBtn.disabled = false;
+      return;
+    }
+
+    statusEl.classList.remove("active");
+    resultTitle.textContent = `${data.n_entries} entrées extraites`;
+    dlLink.href = data.download_url;
+
+    document.getElementById("stat-entries").textContent = data.n_entries || 0;
+    document.getElementById("stat-errors").textContent = data.n_errors || 0;
+
+    tbody.innerHTML = "";
+    if (data.preview && data.preview.length) {
+      data.preview.forEach((r) => {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = r.francais || "";
+        const td2 = document.createElement("td");
+        td2.textContent = r.arabe_tchadien || "";
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        tbody.appendChild(tr);
+      });
+    }
+
+    resultEl.style.display = "block";
+  } catch (e) {
+    showError("Erreur réseau : " + e.message);
+    statusEl.classList.remove("active");
+  } finally {
+    launchBtn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

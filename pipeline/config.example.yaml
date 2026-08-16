@@ -1,0 +1,21 @@
+# Copie ce fichier en "config.yaml" et remplace les clés API par les tiennes.
+# Tu peux avoir plusieurs clés Groq (gratuites) pour paralléliser / éviter
+# les limites de débit : le pool les utilise en round-robin.
+
+providers:
+  - name: groq-1
+    enabled: true
+    base_url: "https://api.groq.com/openai/v1"
+    api_key: "VOTRE_CLE_GROQ_1"
+    model: "llama-3.3-70b-versatile"
+
+  - name: groq-2
+    enabled: false
+    base_url: "https://api.groq.com/openai/v1"
+    api_key: "VOTRE_CLE_GROQ_2"
+    model: "llama-3.3-70b-versatile"
+
+settings:
+  max_retries_per_provider: 2
+  timeout_seconds: 60
+  requests_per_minute_per_key: 28   # reste sous la limite gratuite Groq (~30/min)
