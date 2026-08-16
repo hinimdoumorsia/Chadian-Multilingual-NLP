@@ -1,6 +1,6 @@
 # Dictionnaire Français ↔ Arabe Tchadien
 
-![Illustration du projet](image/image-desc.png)
+![Illustration du projet](pipeline/image/IMAGE-DESC.png)
 
 ## À propos du projet
 
