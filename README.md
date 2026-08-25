@@ -4,9 +4,14 @@
 
 ## À propos du projet
 
-Ce projet vise à construire, structurer et diffuser un **dictionnaire numérique bilingue français / arabe tchadien**, à partir de documents bruts (PDF, texte) transformés automatiquement en base de données propre grâce à un pipeline d'extraction assisté par LLM.
+## Objectif
 
-L'objectif est de préserver et de rendre accessible ce patrimoine linguistique, tout en offrant un outil simple d'utilisation : on dépose un fichier, on récupère une liste structurée de correspondances français / arabe tchadien, prête à l'usage (recherche, apprentissage, réutilisation dans d'autres outils).
+Ce projet a pour objectif de développer des pipelines d’extraction spécialisés pour transformer automatiquement des documents PDF contenant des ressources en arabe tchadien en données linguistiques structurées.
+
+Deux pipelines sont développés : `pipeline` et `pipeline-v2`, chacun étant adapté à un type spécifique de document PDF et à sa structure particulière. Ils visent à automatiser l’extraction, le nettoyage et la structuration des données, notamment sous forme de correspondances français–arabe tchadien, à l’aide de techniques d’intelligence artificielle et de LLM.
+
+L’objectif final est de constituer progressivement une ressource linguistique structurée d’environ **9 020 entrées extraites**, destinée à contribuer à la documentation, à la préservation et au développement de ressources NLP pour l’arabe tchadien.
+
 
 ## Fonctionnalités
 
