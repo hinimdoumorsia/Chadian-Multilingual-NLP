@@ -352,4 +352,6 @@ arabe_litteraire (فصحى générée par LLM)`).
 
 ## Licence
 
-À définir par le mainteneur du projet.
+Proprietary License – All Rights Reserved
+
+**NB:** Le contenu de ce projet ne peut être publié, copié, partagé ou redistribué sans l’autorisation préalable du mainteneur. Les contributions au projet restent autorisées.
