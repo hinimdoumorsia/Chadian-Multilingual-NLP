@@ -331,8 +331,8 @@ Aperçu des premières lignes :
 
 Ce fichier est maintenant la **source de vérité consolidée** du dictionnaire
 français ↔ arabe tchadien, prête à être intégrée dans le dataset
-`GulMu-LLM` ou réutilisée pour construire le pipeline bilingue
-`gulmu-dict-pipeline` (avec les 4 colonnes `francais | arabe_tchadien
+`Chadian-Arabic-NLP` ou réutilisée pour construire le pipeline bilingue
+`Chadian-Arabic-NLP` (avec les 4 colonnes `francais | arabe_tchadien
 (translitération latine) | ecriture_arabe (script arabe source) |
 arabe_litteraire (فصحى générée par LLM)`).
 
