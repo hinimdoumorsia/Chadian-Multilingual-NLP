@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pipeline d'extraction : dictionnaire Gouran-Français (PDF de 2 pages max)
+Pipeline d'extraction : dictionnaire Gouran-Français-englais (PDF de 2 pages max)
     PDF  ->  OCR  ->  LLM Groq (structuration JSON)  ->  Excel (même nom que le PDF)
 
 Colonnes de sortie :
