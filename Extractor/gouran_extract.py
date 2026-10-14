@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
 """
-Pipeline d'extraction : dictionnaire Gouran-Français-englais (PDF de 2 pages max)
+Pipeline d'extraction : dictionnaire Gouran-Français-Anglais (PDF de 2 pages max)
     PDF  ->  OCR  ->  LLM Groq (structuration JSON)  ->  Excel (même nom que le PDF)
 
-Colonnes de sortie :
-    Gouran | French | English
+Sortie : UNIQUEMENT le fichier Excel (colonnes : Gouran | French | English)
+         (le .txt d'OCR n'est créé que si tu passes --save-text)
 
 Installation :
-    pip install pymupdf pillow pytesseract groq openpyxl python-dotenv
-    + Tesseract OCR installé sur la machine (avec les langues fra et eng)
-        Ubuntu : sudo apt install tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng
-        Windows: https://github.com/UB-Mannheim/tesseract/wiki
+    pip install pymupdf pillow pytesseract groq openpyxl python-dotenv numpy
+    + Tesseract OCR (seulement pour les modes auto/ocr, avec les langues fra et eng)
 
-Clés API : fichier .env (GROQ_API_KEY_1 et GROQ_API_KEY_2), voir .env.example
+Clés API : fichier .env (GROQ_API_KEY_1 et GROQ_API_KEY_2)
 
 Utilisation :
-    python gouran_extract.py dict_Gouran-Français_003.pdf
-    python gouran_extract.py mon.pdf --mode ocr        # OCR Tesseract forcé
-    python gouran_extract.py mon.pdf --mode vision     # OCR via modèle vision Groq
-    python gouran_extract.py mon.pdf --out ./autre_dossier   # (défaut : ./excel_file)
+    python gouran_extract.py exemplaire/dict_Gouran-French_003.pdf --mode vision
+    python gouran_extract.py exemplaire/dict_Gouran-French_003.pdf --mode ocr
+    python gouran_extract.py dict_Gouran-French_003.pdf --out ./autre_dossier   # (défaut : ./excel_file)
 """
 
 import argparse
@@ -28,8 +25,8 @@ import json
 import os
 import re
 import sys
-import unicodedata
 import time
+import unicodedata
 from pathlib import Path
 
 import fitz  # PyMuPDF
@@ -50,9 +47,7 @@ except ImportError:
 # Configuration
 # ----------------------------------------------------------------------------
 MAX_PAGES = 2
-OUTPUT_DIRNAME = "excel_file"  # dossier de sortie par défaut (créé à côté du script)
-# Modèles préférés (le premier réellement disponible sur tes clés est utilisé).
-# Pour forcer un modèle : GROQ_MODEL=... et/ou GROQ_VISION_MODEL=... dans le .env
+OUTPUT_DIRNAME = "excel_file"
 TEXT_MODEL_PREFS = [
     "openai/gpt-oss-120b",
     "llama-3.3-70b-versatile",
@@ -67,11 +62,12 @@ VISION_MODEL_PREFS = [
     "meta-llama/llama-4-scout-17b-16e-instruct",
     "meta-llama/llama-4-maverick-17b-128e-instruct",
 ]
-LLM_MODEL = TEXT_MODEL_PREFS[0]      # remplacé au lancement par pick_models()
+LLM_MODEL = TEXT_MODEL_PREFS[0]       # remplacé au lancement par pick_models()
 VISION_MODEL = VISION_MODEL_PREFS[0]  # idem
 DPI = 300
 CHUNK_CHARS = 4500
 COLUMNS = ["Gouran", "French", "English"]
+
 
 class GroqPool:
     """Plusieurs clés Groq : bascule sur la suivante en cas d'erreur (rate limit, quota...)."""
@@ -109,7 +105,7 @@ def pick_models(pool: "GroqPool") -> tuple[str, str]:
         for m in prefs:
             if not available or m in available:
                 return m
-        if kind == "texte":  # aucun modèle préféré dispo : prend un modèle de chat quelconque
+        if kind == "texte":
             others = sorted(
                 m for m in available if not any(k in m.lower() for k in ("whisper", "tts", "guard", "embed", "orpheus"))
             )
@@ -129,7 +125,7 @@ def pick_models(pool: "GroqPool") -> tuple[str, str]:
 
 
 def load_keys() -> list[str]:
-    """Lit GROQ_API_KEY_1, GROQ_API_KEY_2, ... (et GROQ_API_KEY en secours)."""
+    """Lit GROQ_API_KEY, GROQ_API_KEY_1, GROQ_API_KEY_2, ..."""
     keys = []
     for name in ("GROQ_API_KEY", "GROQ_API_KEY_1", "GROQ_API_KEY_2", "GROQ_API_KEY_3"):
         v = os.getenv(name, "").strip()
@@ -140,68 +136,71 @@ def load_keys() -> list[str]:
 
 POOL = None  # défini dans main()
 
-SYSTEM_PROMPT = """Tu es un expert en lexicographie des langues africaines (langue gouran / daza-tedaga) \
+SYSTEM_PROMPT = """Tu es un expert en lexicographie des langues africaines (gouran / daza-tedaga) \
 et en structuration de dictionnaires bilingues.
 
-On te donne le texte brut (issu d'un OCR ou d'un PDF) de 2 pages d'un dictionnaire Gouran-Français-Anglais, \
-mis en page sur deux colonnes. Chaque entrée commence par un mot-vedette gouran (parfois plusieurs mots : \
-"abba bu", "addi ru"), puis éventuellement une transcription phonétique entre crochets, une catégorie \
-grammaticale (n, adj, adv, v3, interj, n.pr, (ar) = emprunt à l'arabe...), la traduction française, la \
-traduction anglaise entre crochets [ ], parfois un exemple, des renvois "voir ..." et des formes \
-dialectales "(Tudaga: ...)".
+On te donne le texte (issu d'un OCR) de 2 pages d'un dictionnaire Gouran-Français-Anglais sur deux colonnes. \
+Chaque entrée commence par un mot-vedette GOURAN, puis éventuellement une phonétique entre crochets, une \
+catégorie grammaticale (n, adj, adv, v3, interj, n.pr, (ar)...), la traduction FRANÇAISE, la traduction \
+anglaise entre crochets [ ], parfois un exemple, des formes "(Tudaga: ...)".
 
-PRINCIPE FONDAMENTAL : tout mot gouran a sa traduction française juste après lui. Une entrée doit \
-toujours aboutir à une VRAIE traduction ; ne jamais extraire du bruit.
+══════ RÈGLE D'OR : DISTINGUER LE GOURAN DU FRANÇAIS ══════
+- Le mot-vedette est en GOURAN. Les mots qui suivent et qui sont du FRANÇAIS en sont la traduction.
+- La traduction française = la suite de mots FRANÇAIS qui suit immédiatement le mot gouran (ou sa phonétique / \
+sa catégorie). Elle s'arrête dès qu'apparaît un mot qui n'est PAS français (un autre mot gouran), un crochet [ ], \
+une parenthèse ( ) ou le début de l'entrée suivante.
+- Pour savoir si un mot est français ou gouran, juge sa forme : "petit", "enfant", "oncle", "paternel", "ces", \
+"ceux", "égorger", "crocodile" sont français ; "audani", "abari", "ara", "arradi" sont gouran.
 
-TÂCHE : transformer CHAQUE entrée en un objet JSON avec exactement ces 3 clés :
-- "gouran"  : le mot-vedette gouran SEUL (sans phonétique, sans catégorie, sans traduction).
-- "french"  : la traduction française du mot, COURTE (un mot ou une courte expression).
-- "english" : la traduction anglaise correspondante, COURTE (reprends celle entre crochets ; \
-si elle est absente, traduis fidèlement le français).
+══════ LE MOT "voir" (RENVOI) ══════
+"voir" est un mot français, mais ici c'est un MARQUEUR DE RENVOI, jamais une traduction.
+Structure : <mot gouran> voir <mot gouran de renvoi> <traduction française>
+- "voir" ET le mot gouran qui le suit sont à IGNORER : ils ne vont dans aucune colonne.
+- La traduction est la suite de mots français placée APRÈS le mot de renvoi.
 
-Ne produis AUCUNE explication, AUCUN exemple, AUCUNE phrase : uniquement ces 3 champs.
+Exemples :
+  "aadani voir audani petit enfant"  -> gouran="aadani", french="petit enfant"
+  "abadi voir abari oncle paternel"  -> gouran="abadi",  french="oncle paternel"
+  "ada voir ara ces, ceux"           -> gouran="ada",    french="ces, ceux"
+  "adawadi voir arradi1 égorger"     -> gouran="adawadi", french="égorger"
+- INTERDIT : french qui commence par "voir", qui contient le mot de renvoi (audani, abari...), ou qui vaut "voir".
+- Un chiffre collé au mot de renvoi (arradi1) est un numéro d'homographe : ignore-le.
+- Si aucune traduction ne suit le mot de renvoi, laisse french et english VIDES (n'invente pas).
 
-CAS PARTICULIER - LES RENVOIS "voir"
-Format : <mot> voir <autre mot> <traduction>
-Ex. "aadani voir audani petit enfant", "abadi voir abari oncle paternel", "ada voir ara ces, ceux", \
-"adawadi voir arradi1 égorger".
-- Le mot après "voir" est un RENVOI vers une autre entrée (variante du même mot), pas une traduction.
-- La traduction est ce qui vient APRÈS le mot de renvoi : "petit enfant", "oncle paternel", "ces, ceux", "égorger".
-- Donc : gouran = "aadani" ; french = "petit enfant" ; english = "small child" (traduis toi-même si l'anglais \
-n'est pas donné) ; JAMAIS french = "voir".
-- Un chiffre collé au mot de renvoi (arradi1) est un numéro d'homographe : ne le prends pas pour une traduction.
-- Si rien ne suit le mot de renvoi, cherche l'entrée du mot de renvoi ailleurs dans le texte fourni et reprends \
-son sens ; sinon laisse french et english vides.
+══════ SORTIE ══════
+Pour CHAQUE entrée, un objet JSON avec exactement 3 clés :
+- "gouran"  : le mot-vedette gouran seul (sans phonétique, catégorie ni traduction).
+- "french"  : la traduction française, COURTE, telle qu'écrite dans le texte.
+- "english" : l'anglais entre crochets [ ] s'il existe ; sinon traduis fidèlement le français. \
+Jamais "see ..." comme traduction.
 
-EXEMPLES
-Entrée : aã [à̰á̰] interj oui? (réponse à un appel) [yes? (response to a call)]
-Sortie : {"gouran": "aã", "french": "oui", "english": "yes"}
-
-Entrée : aadani voir audani petit enfant
-Sortie : {"gouran": "aadani", "french": "petit enfant", "english": "small child"}
-
-Entrée : abadi voir abari oncle paternel
-Sortie : {"gouran": "abadi", "french": "oncle paternel", "english": "paternal uncle"}
-
-Entrée : adi [ádɪ]́ n crocodile [crocodile] (Tudaga: adi)
-Sortie : {"gouran": "adi", "french": "crocodile", "english": "crocodile"}
+Exemples complets :
+  aã [à̰á̰] interj oui? (réponse à un appel) [yes? (response to a call)]
+  -> {"gouran": "aã", "french": "oui", "english": "yes"}
+  adi [ádɪ]́ n crocodile [crocodile] (Tudaga: adi)
+  -> {"gouran": "adi", "french": "crocodile", "english": "crocodile"}
+  aadani voir audani petit enfant
+  -> {"gouran": "aadani", "french": "petit enfant", "english": "small child"}
 
 AUTRES RÈGLES
-1. Une entrée du dictionnaire = un seul objet JSON, dans l'ordre d'apparition. Si une entrée a plusieurs sens \
-numérotés 1) 2) 3), mets-les dans "french"/"english" séparés par " ; ".
-2. Ignore les variantes entre parenthèses, les formes "(Tudaga: ...)", les conjugaisons, les exemples, \
-les précisions entre parenthèses et la marque (ar) : ils ne vont dans aucune colonne.
-3. Ignore les numéros de page isolés, les en-têtes de lettre ("A a") et le bruit. Si un numéro de page isolé \
-s'est glissé au milieu d'une phrase (ex. "en 6 communauté"), supprime-le.
-4. Recolle les lignes coupées par la mise en page.
-5. Corrige les erreurs évidentes d'OCR.
-6. Conserve exactement les caractères spéciaux gouran (ŋ, ã, ɛ, ɔ, ɪ, ʊ, î, ô...).
-7. Traite aussi une entrée tronquée au début ou à la fin du texte, avec ce qui est disponible.
-8. N'invente jamais d'entrée absente du texte.
+1. Une entrée = un objet JSON, dans l'ordre d'apparition. Plusieurs sens numérotés 1) 2) -> séparés par " ; ".
+2. Ignore : variantes entre parenthèses, "(Tudaga: ...)", conjugaisons, exemples, précisions, marque (ar).
+3. Ignore numéros de page isolés, en-têtes de lettre ("A a") et bruit.
+4. Recolle les lignes coupées par la mise en page ; corrige les erreurs évidentes d'OCR.
+5. Conserve exactement les caractères spéciaux gouran (ŋ, ã, ɛ, ɔ, ɪ, ʊ, î, ô...).
+6. N'invente jamais une entrée absente du texte.
 
-FORMAT DE SORTIE : uniquement un objet JSON valide, sans commentaire ni markdown :
+FORMAT : uniquement un objet JSON valide, sans commentaire ni markdown :
 {"entries": [ {"gouran": "...", "french": "...", "english": "..."}, ... ]}
 """
+
+VISION_PROMPT = (
+    "Transcris fidèlement TOUT le texte de cette colonne de dictionnaire, entrée par entrée, "
+    "une entrée par ligne, dans l'ordre. Ne traduis rien, n'ajoute rien, ne supprime rien "
+    "(garde les mots 'voir' et les mots de renvoi tels quels). "
+    "Conserve les caractères spéciaux (ŋ, ã, ɛ, ɔ, ɪ, ʊ, accents). "
+    "Réponds UNIQUEMENT avec la transcription, sans phrase d'introduction ni commentaire."
+)
 
 
 # ----------------------------------------------------------------------------
@@ -213,11 +212,25 @@ def render_page(page: "fitz.Page", dpi: int = DPI) -> Image.Image:
 
 
 def split_columns(img: Image.Image, n_cols: int = 2) -> list[Image.Image]:
+    """Coupe dans la plus large bande blanche près du milieu (colonnes séparées par des espaces)."""
     if n_cols <= 1:
         return [img]
+    import numpy as np
+
     w, h = img.size
-    step = w // n_cols
-    return [img.crop((i * step, 0, (i + 1) * step if i < n_cols - 1 else w, h)) for i in range(n_cols)]
+    dark = (np.asarray(img.convert("L")) < 160).sum(axis=0)  # pixels sombres par colonne de pixels
+    lo, hi = int(w * 0.35), int(w * 0.65)
+    best_start, best_len, cur_start = None, 0, None
+    for x in range(lo, hi):
+        if dark[x] <= 2:  # bande quasi vide
+            cur_start = x if cur_start is None else cur_start
+            if x - cur_start + 1 > best_len:
+                best_start, best_len = cur_start, x - cur_start + 1
+        else:
+            cur_start = None
+    cut = best_start + best_len // 2 if best_start is not None else w // 2
+    print(f"  [colonnes] coupure à x={cut}/{w}" + ("" if best_start is not None else " (milieu par défaut)"))
+    return [img.crop((0, 0, cut, h)), img.crop((cut, 0, w, h))]
 
 
 def native_text(page: "fitz.Page", n_cols: int = 2) -> str:
@@ -256,12 +269,7 @@ def vision_ocr(client: "GroqPool", img: Image.Image, n_cols: int = 2) -> str:
                     {
                         "role": "user",
                         "content": [
-                            {
-                                "type": "text",
-                                "text": "Transcris fidèlement TOUT le texte de cette image (colonne d'un "
-                                "dictionnaire), ligne par ligne, sans rien ajouter ni traduire. "
-                                "Conserve les caractères spéciaux (ŋ, ã, ɛ, ɔ, ɪ, ʊ, accents).",
-                            },
+                            {"type": "text", "text": VISION_PROMPT},
                             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
                         ],
                     }
@@ -270,6 +278,14 @@ def vision_ocr(client: "GroqPool", img: Image.Image, n_cols: int = 2) -> str:
         )
         parts.append(resp.choices[0].message.content or "")
     return "\n".join(parts)
+
+
+NOISE_RE = re.compile(r"^(voici|here is|here's|transcription|the following|ci-dessous)\b", re.IGNORECASE)
+
+
+def clean_ocr_text(text: str) -> str:
+    """Retire les phrases d'introduction ajoutées par le modèle vision."""
+    return "\n".join(l for l in text.splitlines() if not NOISE_RE.match(l.strip()))
 
 
 def read_pdf(pdf_path: Path, mode: str, client: "GroqPool", n_cols: int) -> str:
@@ -297,6 +313,7 @@ def read_pdf(pdf_path: Path, mode: str, client: "GroqPool", n_cols: int) -> str:
             else:
                 used = "ocr" if mode in ("auto", "ocr") else used
                 text = tesseract_ocr(img, n_cols)
+        text = clean_ocr_text(text)
         print(f"  page {i}/{doc.page_count} : {len(text)} caractères lus (méthode : {used})")
         pages_text.append(text)
     return "\n".join(pages_text)
@@ -312,7 +329,7 @@ def call_with_retry(fn, tries: int = 5):
             return fn()
         except Exception as e:  # rate limit, réseau, 5xx...
             if type(e).__name__ in ("NotFoundError", "BadRequestError"):
-                raise  # inutile de réessayer : modèle inexistant / requête invalide
+                raise
             if attempt == tries:
                 raise
             print(f"  [retry {attempt}/{tries - 1}] {type(e).__name__}: {str(e)[:120]} -> attente {delay}s")
@@ -367,6 +384,46 @@ def structure_chunk(client: "GroqPool", chunk: str) -> list[dict]:
     return call_with_retry(_call)
 
 
+def clean_translation(text: str) -> str:
+    """Retire les résidus de renvoi : 'voir audani petit enfant' -> 'petit enfant'."""
+    t = (text or "").strip()
+    t = re.sub(r"^(?:voir|cf\.?|see)\s+\S+\s*", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\)", "", t)  # crochets / parenthèses résiduels
+    t = re.sub(r"\s{2,}", " ", t).strip(" ;,.")
+    return t
+
+
+# Renvois "X voir Y traduction" : Y (1 mot gouran) est ignoré, la traduction est ce qui suit.
+VOIR_RE = re.compile(r"^(?P<g>[^\[\(]+?)\s+voir\s+(?P<ref>\S+)\s*(?P<fr>.*)$", re.IGNORECASE)
+
+
+def build_voir_map(text: str) -> dict[str, str]:
+    """gouran -> traduction française, pour toutes les lignes 'X voir Y traduction'."""
+    m = {}
+    for line in text.splitlines():
+        r = VOIR_RE.match(line.strip())
+        if r and len(r.group("g").split()) <= 2:  # mot-vedette = 1 ou 2 mots
+            fr = re.sub(r"\(.*?\)|\[.*?\]", "", r.group("fr")).strip(" ;,.")
+            m[r.group("g").strip().lower()] = fr
+    return m
+
+
+def fix_voir_rows(rows: list[dict], text: str) -> None:
+    """Force en Python la bonne traduction française des entrées de renvoi."""
+    voir_map = build_voir_map(text)
+    fixed = 0
+    for r in rows:
+        key = r["Gouran"].strip().lower()
+        if key in voir_map:
+            new_fr = voir_map[key]
+            if r["French"] != new_fr:
+                fixed += 1
+            r["French"] = new_fr
+            if not new_fr:
+                r["English"] = ""
+    print(f"  [voir] {len(voir_map)} renvoi(s) détecté(s), {fixed} corrigé(s)")
+
+
 def structure_all(client: "GroqPool", text: str) -> list[dict]:
     chunks = chunk_text(text)
     print(f"  {len(chunks)} bloc(s) envoyé(s) au LLM ({LLM_MODEL})")
@@ -377,8 +434,8 @@ def structure_all(client: "GroqPool", text: str) -> list[dict]:
         for e in entries:
             row = {
                 "Gouran": str(e.get("gouran", "")).strip(),
-                "French": str(e.get("french", "")).strip(),
-                "English": str(e.get("english", "")).strip(),
+                "French": clean_translation(str(e.get("french", ""))),
+                "English": clean_translation(str(e.get("english", ""))),
             }
             if not row["Gouran"]:
                 continue
@@ -387,7 +444,9 @@ def structure_all(client: "GroqPool", text: str) -> list[dict]:
                 continue
             seen.add(key)
             rows.append(row)
-    # Contrôle qualité : signale les lignes suspectes à vérifier à la main
+
+    fix_voir_rows(rows, text)
+
     bad = [r["Gouran"] for r in rows if not r["French"] or r["French"].lower().startswith("voir ")]
     if bad:
         print(f"  [attention] {len(bad)} entrée(s) sans vraie traduction française à vérifier : {bad[:15]}")
@@ -424,7 +483,7 @@ def write_excel(rows: list[dict], out_path: Path) -> None:
 
 
 # ----------------------------------------------------------------------------
-# Résolution du chemin du PDF (tolère les accents Unicode différents, aide au diagnostic)
+# Résolution du chemin du PDF
 # ----------------------------------------------------------------------------
 def _norm(s: str) -> str:
     return unicodedata.normalize("NFC", s).casefold()
@@ -441,7 +500,6 @@ def resolve_pdf(p: Path) -> Path:
     if p.is_file():
         return p
 
-    # Cherche un fichier au nom équivalent (ç composé/décomposé, majuscules, extension cachée)
     parent = p.parent if str(p.parent) else Path(".")
     if parent.is_dir():
         wanted = {_norm(p.name), _norm(p.name + ".pdf")}
@@ -457,7 +515,6 @@ def resolve_pdf(p: Path) -> Path:
             f"Tous les fichiers : {sorted(x.name for x in parent.iterdir())[:30]}"
         )
 
-    # Le dossier parent n'existe pas : remonte jusqu'au premier dossier existant
     existing = parent
     while not existing.exists() and existing != existing.parent:
         existing = existing.parent
@@ -474,7 +531,7 @@ def resolve_pdf(p: Path) -> Path:
 def main():
     ap = argparse.ArgumentParser(description="PDF dictionnaire Gouran -> Excel (OCR + LLM Groq)")
     ap.add_argument("pdf", type=Path, help="PDF d'entrée (2 pages max)")
-    ap.add_argument("--out", type=Path, default=None, help="Dossier de sortie (défaut : dossier excel_file à côté du script)")
+    ap.add_argument("--out", type=Path, default=None, help="Dossier de sortie (défaut : excel_file à côté du script)")
     ap.add_argument(
         "--mode",
         choices=["auto", "native", "ocr", "vision"],
@@ -483,7 +540,7 @@ def main():
         "vision = OCR par modèle vision Groq",
     )
     ap.add_argument("--columns", type=int, default=2, help="Nombre de colonnes de la mise en page (défaut 2)")
-    ap.add_argument("--save-text", action="store_true", help="Sauvegarde aussi le texte OCR brut (.txt)")
+    ap.add_argument("--save-text", action="store_true", help="Sauvegarde aussi le texte OCR brut (.txt) - débogage")
     args = ap.parse_args()
 
     args.pdf = resolve_pdf(args.pdf)
@@ -497,7 +554,7 @@ def main():
     client = POOL
     LLM_MODEL, VISION_MODEL = pick_models(POOL)
     print(f"Modèle texte : {LLM_MODEL}" + (f" | modèle vision : {VISION_MODEL}" if args.mode == "vision" else ""))
-    out_dir = args.out or (Path(__file__).resolve().parent / OUTPUT_DIRNAME)  # dossier excel_file
+    out_dir = args.out or (Path(__file__).resolve().parent / OUTPUT_DIRNAME)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_xlsx = out_dir / f"{args.pdf.stem}.xlsx"
 
