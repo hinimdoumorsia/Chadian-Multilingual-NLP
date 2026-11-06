@@ -12,6 +12,10 @@ Deux pipelines sont développés : `pipeline` et `pipeline-v2`, chacun étant ad
 
 L’objectif final est de constituer progressivement une ressource linguistique structurée d’environ **9 020 entrées extraites**, destinée à contribuer à la documentation, à la préservation et au développement de ressources NLP pour l’arabe tchadien.
 
+## Documentation officielle
+Pour accéder à la documentation technique complète du projet, suivez ce lien : 
+[Chadian Arabic NLP Documentation](https://chadian-arabic-nlp.readthedocs.io/en/latest/)
+
 
 ## Fonctionnalités
 
