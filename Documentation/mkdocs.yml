@@ -1,0 +1,17 @@
+site_name: Chadian Arabic NLP
+site_description: Documentation technique du projet de traitement automatique des ressources linguistiques tchadiennes.
+site_author: Équipe Chadian Arabic NLP
+
+theme:
+  name: material
+  language: fr
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+nav:
+  - Accueil: index.md
+  - Pipelines:
+      - Pipeline V1: pipelines/pipeline-v1.md
