@@ -2,15 +2,23 @@
 
 ![Illustration du projet](<pipeline/image/Tchadien-Languages-NLP _ innovation multilingue.png>)
 
+
 ## À propos du projet
 
-## Objectif
+Ce projet vise à construire un écosystème d'intelligence artificielle dédié aux langues tchadiennes, en développant les ressources linguistiques et les outils nécessaires à leur intégration dans les technologies modernes.
 
-Ce projet a pour objectif de développer des pipelines d’extraction spécialisés pour transformer automatiquement des documents PDF contenant des ressources en arabe tchadien en données linguistiques structurées.
+Notre travail consiste à collecter, extraire, nettoyer, normaliser et structurer des données linguistiques, puis à les exploiter pour développer des modèles d'intelligence artificielle : systèmes de traduction automatique, grands modèles de langage (LLM), outils de reconnaissance et de synthèse vocale, ainsi que des API accessibles aux chercheurs et aux développeurs.
 
-Deux pipelines sont développés : `pipeline` et `pipeline-v2`, chacun étant adapté à un type spécifique de document PDF et à sa structure particulière. Ils visent à automatiser l’extraction, le nettoyage et la structuration des données, notamment sous forme de correspondances français–arabe tchadien, à l’aide de techniques d’intelligence artificielle et de LLM.
+Les langues actuellement ciblées sont le Kanembou (environ 1 388 lignes), le Gouran (4 909 lignes), l'arabe tchadien (10 000 lignes) et le Massa (40 000 lignes). Ces volumes sont indicatifs et évoluent continuellement avec l'enrichissement et la validation des données. D'autres langues seront progressivement intégrées.
 
-L’objectif final est de constituer progressivement une ressource linguistique structurée d’environ **9 020 entrées extraites**, destinée à contribuer à la documentation, à la préservation et au développement de ressources NLP pour l’arabe tchadien.
+Cette initiative répond au manque de ressources numériques pour les langues tchadiennes, encore peu représentées dans les modèles d'intelligence artificielle existants. Notre objectif est de fournir des ressources et des infrastructures techniques permettant aux chercheurs et aux développeurs de concevoir des solutions adaptées aux réalités locales, notamment dans les domaines de la santé, de l'éducation, de l'agriculture et des services numériques.
+
+Le projet est ouvert aux contributions des chercheurs, développeurs, linguistes et locuteurs natifs souhaitant participer à la collecte, à la préparation des données et au développement de modèles.
+
+**Construire les ressources linguistiques d'aujourd'hui pour développer l'intelligence artificielle tchadienne de demain.**
+
+**Ressources :** [DeepIAChad – Hugging Face](https://huggingface.co/datasets/DeepIAChad/TCHADIEN_DATA_LANGUES)
+
 
 ## Documentation officielle
 Pour accéder à la documentation technique complète du projet, suivez ce lien : 
