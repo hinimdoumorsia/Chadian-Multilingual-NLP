@@ -1,4 +1,4 @@
-# Dictionnaire Français ↔ Arabe Tchadien
+# Écosystème IA pour les langues tchadiennes
 
 ![Illustration du projet](<pipeline/image/Tchadien-Languages-NLP _ innovation multilingue.png>)
 
