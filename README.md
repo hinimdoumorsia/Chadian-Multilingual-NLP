@@ -25,13 +25,18 @@ Pour accéder à la documentation technique complète du projet, suivez ce lien 
 [Chadian Arabic NLP Documentation](https://chadian-arabic-nlp.readthedocs.io/en/latest/)
 
 
+
 ## Fonctionnalités
 
-- Lecture de fichiers **PDF** ou **texte brut**
-- Extraction et structuration automatique des entrées via un LLM
-- Fusion des variantes/synonymes de traduction
-- Export final en **.xlsx** (2 colonnes : Français / Traduction en arabe tchadien)
-- Interface web locale (Flask) pour déposer un fichier et récupérer le résultat sans ligne de commande
+- **Collecte de données linguistiques :** collecte de ressources textuelles et linguistiques issues de différentes sources.
+- **Préparation et structuration des données :** nettoyage, normalisation, annotation, déduplication et constitution de datasets exploitables.
+- **Pipelines d'extraction :** développement de pipelines automatisés pour extraire et transformer les données depuis différentes sources et différents formats.
+- **Développement de modèles d'IA :** conception, adaptation et entraînement de modèles spécialisés dans les langues tchadiennes.
+- **Benchmarking et évaluation :** comparaison des modèles existants, évaluation des performances et suivi des expérimentations.
+- **Entraînement continu :** enrichissement des datasets et amélioration progressive des modèles à partir de nouvelles données.
+- **Bibliothèques Python :** intégration et distribution des ressources linguistiques à travers des bibliothèques Python pour faciliter leur exploitation.
+- **API et services d'inférence :** développement et mise à disposition d'API permettant d'accéder aux modèles et d'exploiter leurs capacités en temps réel.
+
 
 ## Contribuer au projet
 
