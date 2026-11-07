@@ -1,6 +1,6 @@
 # Dictionnaire Français ↔ Arabe Tchadien
 
-![Illustration du projet](pipeline/image/IMAGE-DESC.png)
+![Illustration du projet](pipeline/image/Tchadien-Languages-NLP _ innovation multilingue.png)
 
 ## À propos du projet
 
