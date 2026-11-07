@@ -7,11 +7,11 @@
 
 Ce projet vise à construire un écosystème d'intelligence artificielle dédié aux langues tchadiennes, en développant les ressources linguistiques et les outils nécessaires à leur intégration dans les technologies modernes.
 
-Notre travail consiste à collecter, extraire, nettoyer, normaliser et structurer des données linguistiques, puis à les exploiter pour développer des modèles d'intelligence artificielle : systèmes de traduction automatique, grands modèles de langage (LLM), outils de reconnaissance et de synthèse vocale, ainsi que des API accessibles aux chercheurs et aux développeurs.
+Notre travail consiste à **collecter**, **extraire**, **nettoyer**, **normaliser** et structurer des données linguistiques, puis à les exploiter pour développer des modèles d'intelligence artificielle : systèmes de traduction automatique, grands modèles de langage (LLM), outils de reconnaissance et de synthèse vocale, ainsi que des API accessibles aux chercheurs et aux développeurs.
 
-Les langues actuellement ciblées sont le Kanembou (environ 1 388 lignes), le Gouran (4 909 lignes), l'arabe tchadien (10 000 lignes) et le Massa (40 000 lignes). Ces volumes sont indicatifs et évoluent continuellement avec l'enrichissement et la validation des données. D'autres langues seront progressivement intégrées.
+Les langues actuellement ciblées sont le **Kanembou** (environ 1 388 lignes), le **Gouran**(4 909 lignes), **l'arabe tchadien** (10 000 lignes) et le **Massa** (40 000 lignes). Ces volumes sont indicatifs et évoluent continuellement avec l'enrichissement et la validation des données. D'autres langues seront progressivement intégrées.
 
-Cette initiative répond au manque de ressources numériques pour les langues tchadiennes, encore peu représentées dans les modèles d'intelligence artificielle existants. Notre objectif est de fournir des ressources et des infrastructures techniques permettant aux chercheurs et aux développeurs de concevoir des solutions adaptées aux réalités locales, notamment dans les domaines de la santé, de l'éducation, de l'agriculture et des services numériques.
+Cette initiative répond au manque de ressources numériques pour les langues tchadiennes, encore peu représentées dans les modèles d'intelligence artificielle existants. Notre objectif est de fournir des ressources et des infrastructures techniques permettant aux chercheurs et aux développeurs de concevoir des solutions adaptées aux réalités locales, notamment dans les domaines de la **santé**, de **l'éducation**, de **l'agriculture** et des **services numériques**.
 
 Le projet est ouvert aux contributions des chercheurs, développeurs, linguistes et locuteurs natifs souhaitant participer à la collecte, à la préparation des données et au développement de modèles.
 
