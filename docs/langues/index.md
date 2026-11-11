@@ -24,11 +24,13 @@ Le Kanembou fait partie des langues pour lesquelles le projet rassemble des ress
 
 [Consulter la documentation sur le Kanembou](kanembou.md)
 
+<!--
 ### Massa
 
 Le Massa est également concerné par les travaux de constitution et de structuration de ressources linguistiques numériques.
 
 [Consulter la documentation sur le Massa](massa.md)
+-->
 
 ## Objectif à long terme
 
