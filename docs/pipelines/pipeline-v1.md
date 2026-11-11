@@ -1,208 +1,356 @@
-# Pipeline V1 — Extraction des données linguistiques
+# Extraction de dictionnaires français / arabe tchadien
 
-## 1. Présentation
+## 1. Présentation générale
 
-La pipeline V1 est le premier système automatisé du projet Chadian Arabic NLP destiné à extraire des correspondances lexicales français–arabe tchadien à partir de documents numériques.
+Le Pipeline V1 est un outil d'extraction et de structuration de données lexicographiques. Il permet de transformer le contenu de dictionnaires bilingues français–arabe tchadien en fichiers Excel exploitables.
 
-Elle utilise des modèles de langage (LLM) accessibles via une API compatible avec OpenAI, notamment l'API Groq, pour transformer le contenu extrait des documents en données structurées.
+Son objectif est d'automatiser l'extraction des mots et expressions en français ainsi que leurs traductions en arabe tchadien, à partir de documents PDF ou de fichiers texte.
 
-Le résultat est un fichier Excel (`.xlsx`) contenant deux colonnes :
+Le pipeline s'appuie sur des modèles de langage (LLM) accessibles via l'API compatible OpenAI de Groq. Ces modèles analysent le texte brut et produisent des données structurées au format JSON, ensuite converties en fichier Excel.
 
-- Français
-- Traduction (arabe tchadien)
+### Formats pris en charge
 
-La pipeline propose deux modes d'utilisation : une exécution en ligne de commande et une interface Web.
+- **PDF** : extraction du texte et tentative de récupération des tableaux.
+- **TXT** : lecture de fichiers texte.
+- **Markdown (MD)** : lecture également prise en charge par le mode ligne de commande.
+
+### Résultat attendu
+
+Le fichier Excel généré contient deux colonnes :
+
+| Colonne | Description |
+|---|---|
+| Français | Mot ou expression en français |
+| Traduction (arabe tchadien) | Traduction correspondante en arabe tchadien |
+
+Les traductions peuvent être conservées en écriture arabe ou en transcription latine, selon leur représentation dans le document source.
 
 ## 2. Architecture générale
 
-La pipeline est organisée autour des composants suivants :
+Le Pipeline V1 est organisé autour de plusieurs modules Python qui assurent chacun une responsabilité précise.
 
-| Fichier | Responsabilité |
-|---|---|
-| `main.py` | Point d'entrée en ligne de commande et orchestration du traitement |
-| `app.py` | Serveur Web Flask et gestion des requêtes |
-| `src/read_input.py` | Lecture des documents PDF et texte |
-| `src/llm_extract.py` | Communication avec les fournisseurs LLM, découpage du texte et extraction |
-| `src/build_xlsx.py` | Transformation des résultats en fichier Excel |
-| `src/config.py` | Chargement des paramètres et des clés API depuis l'environnement |
-| `templates/index.html` | Interface Web utilisateur |
-| `config.example.yaml` | Exemple de configuration des fournisseurs pour le mode CLI |
+```text
+pipeline/
+├── app.py
+├── main.py
+├── config.example.yaml
+├── requirements.txt
+├── src/
+│   ├── __init__.py
+│   ├── read_input.py
+│   ├── llm_extract.py
+│   ├── build_xlsx.py
+│   └── config.py
+└── templates/
+    └── index.html
+```
 
-## 3. Flux de traitement
+### Rôle des principaux fichiers
 
-Le traitement suit les principales étapes suivantes :
+**`main.py` — Point d'entrée en ligne de commande**
 
-1. Lecture du document source.
-2. Extraction du texte contenu dans le document.
-3. Découpage du texte en blocs pour les appels au modèle de langage.
-4. Envoi des blocs aux fournisseurs LLM.
-5. Analyse des réponses JSON et récupération des correspondances lexicales.
-6. Élimination de certaines entrées en double.
-7. Conversion des résultats en tableau de données.
-8. Génération du fichier Excel.
+Orchestre les différentes étapes du traitement : lecture du fichier, chargement de la configuration, extraction par LLM et génération du fichier Excel.
 
-### 3.1 Lecture des documents
+**`app.py` — Interface Web**
 
-Le module `read_input.py` utilise la bibliothèque `pdfplumber` pour lire les fichiers PDF.
+Expose le pipeline à travers une application Web développée avec Flask. Elle permet de déposer un document, de lancer son traitement et de télécharger le résultat.
 
-Il prend également en charge les fichiers texte encodés en UTF-8.
+**`read_input.py` — Lecture des documents**
 
-Les extensions prises en charge par le lecteur sont :
+Lit les fichiers d'entrée et retourne leur contenu sous forme de texte brut. Pour les PDF, le module extrait également les tableaux détectés et les reformate en lignes textuelles.
 
-- `.pdf`
-- `.txt`
-- `.md`
+**`llm_extract.py` — Extraction et structuration linguistique**
 
-Pour les PDF, le module tente d'extraire le texte des pages ainsi que le contenu des tableaux.
+Découpe le texte en blocs, interroge les fournisseurs LLM, interprète les réponses JSON et applique une déduplication des entrées.
 
-Si aucun texte n'est extrait, une erreur indique que le document pourrait être scanné et nécessiter un traitement OCR.
+**`build_xlsx.py` — Génération du fichier Excel**
 
-### 3.2 Extraction par modèle de langage
+Transforme les données extraites en DataFrame Pandas puis génère un fichier Excel avec les deux colonnes attendues.
 
-Le module `llm_extract.py` utilise le client Python `openai` avec une URL de base personnalisée pour communiquer avec les fournisseurs.
+**`config.py` — Configuration des fournisseurs**
 
-La configuration par défaut utilise le modèle `llama-3.3-70b-versatile` via l'API Groq.
+Construit la configuration des fournisseurs Groq à partir des variables d'environnement. Ce mécanisme est utilisé par l'interface Web.
 
-Le texte est découpé en blocs d'environ 2 200 caractères avant d'être envoyé aux modèles.
+## 3. Fonctionnement détaillé
 
-Le prompt demande au modèle de retourner des objets JSON contenant deux champs :
+Le traitement repose sur quatre grandes étapes.
+
+### 3.1. Lecture du document
+
+Le module `read_input.py` identifie le format du fichier à partir de son extension.
+
+Pour les fichiers TXT et Markdown, le contenu est directement lu en UTF-8.
+
+Pour les PDF, le module utilise la bibliothèque `pdfplumber` :
+
+1. Extraction du texte de chaque page.
+2. Détection et récupération des tableaux.
+3. Conversion des lignes de tableaux en chaînes de caractères séparées par des deux-points.
+4. Regroupement du contenu dans un texte brut unique.
+
+Cette transformation permet de présenter au modèle de langage les informations issues des tableaux sous une forme textuelle plus facilement exploitable.
+
+**Limite :** le module ne réalise pas d'OCR. Si un PDF est constitué uniquement de pages scannées sous forme d'images et qu'aucun texte exploitable ne peut être extrait, le traitement échoue.
+
+### 3.2. Découpage et extraction par LLM
+
+Le module `llm_extract.py` reçoit le texte brut et le découpe en blocs successifs d'environ 2 200 caractères.
+
+Chaque bloc est transmis à un fournisseur LLM avec des instructions précises.
+
+Le modèle doit identifier les entrées lexicales et retourner un tableau JSON contenant exactement deux champs :
 
 - `francais`
 - `arabe_tchadien`
 
-Les consignes demandent notamment de préserver l'écriture arabe ou la transcription latine, de ne pas inventer de correspondances et de regrouper certaines variantes.
+Les instructions demandent notamment au modèle de :
 
-### 3.3 Gestion des fournisseurs
+- distinguer les entrées lexicales des titres et autres éléments de mise en page ;
+- ignorer les commentaires qui ne font pas partie des traductions ;
+- conserver les variantes de traduction lorsqu'elles sont présentes dans une même entrée ;
+- ne pas inventer de correspondances absentes du document source ;
+- restructurer les informations provenant des tableaux comme celles issues des listes.
 
-La classe `ProviderPool` gère les fournisseurs configurés.
+La réponse du modèle est ensuite analysée afin de récupérer les objets JSON. Plusieurs tentatives de lecture sont prévues pour gérer certaines variations de format dans les réponses.
 
-Elle prend en charge :
+### 3.3. Gestion des fournisseurs LLM
 
-- La désactivation de certains fournisseurs.
-- La rotation entre les fournisseurs disponibles.
-- Les tentatives de nouvelle exécution après une erreur.
-- Le délai maximal d'attente.
-- Une limitation de la fréquence des requêtes par clé API.
+Le pipeline utilise une classe `ProviderPool` qui permet de gérer plusieurs fournisseurs configurés.
 
-La configuration CLI utilise `config.yaml`, à créer à partir de `config.example.yaml`.
+Les appels sont distribués selon un mécanisme de rotation (*round-robin*). Lorsqu'un appel échoue, le programme peut essayer d'autres fournisseurs, dans la limite du nombre de tentatives configuré.
 
-Le mode Web utilise des variables d'environnement telles que `GROQ_API_KEY_1`, `GROQ_API_KEY_2`, etc.
+Les paramètres disponibles comprennent :
 
-### 3.4 Nettoyage des résultats
+- le nombre maximal de tentatives par fournisseur ;
+- le délai d'attente d'une réponse ;
+- la fréquence maximale d'appels par clé API.
 
-Les réponses des modèles sont analysées pour récupérer les objets JSON.
+Le mécanisme applique également un délai entre les requêtes effectuées avec une même clé afin de limiter les dépassements de fréquence autorisée.
 
-Les entrées sans terme français sont écartées.
+### 3.4. Déduplication des entrées
 
-La déduplication repose sur une clé construite à partir du terme français normalisé. Lorsque plusieurs entrées ont la même clé, le système conserve celle dont la traduction arabe est la plus longue.
+Après l'extraction, le programme applique un traitement destiné à limiter les répétitions.
 
-Les résultats sont ensuite triés par ordre alphabétique du terme français.
+La comparaison repose sur le champ français, converti en minuscules et nettoyé des éventuelles expressions entre parenthèses.
 
-### 3.5 Export Excel
+Lorsqu'une même clé française apparaît plusieurs fois, le programme conserve l'entrée dont la traduction arabe tchadienne est la plus longue.
 
-Le module `build_xlsx.py` utilise Pandas et OpenPyXL pour générer le fichier Excel.
+Les résultats sont ensuite triés par ordre alphabétique selon le champ français.
 
-Le classeur contient une feuille nommée `Dictionnaire` et deux colonnes :
+**Point important :** cette opération ne fusionne pas les traductions provenant de plusieurs occurrences. Elle conserve une seule des entrées, en privilégiant celle qui possède la traduction la plus longue.
 
-- `Français`
-- `Traduction (arabe tchadien)`
+Le programme calcule également plusieurs statistiques :
 
-Une mise en forme simple est appliquée aux en-têtes et à la largeur des colonnes.
+- nombre de blocs traités ;
+- nombre de blocs en erreur ;
+- nombre d'entrées extraites avant déduplication ;
+- nombre d'entrées conservées après déduplication.
+
+### 3.5. Génération du fichier Excel
+
+Le module `build_xlsx.py` transforme les résultats en DataFrame Pandas.
+
+Il renomme les deux champs techniques avec des intitulés lisibles :
+
+- `francais` devient `Français` ;
+- `arabe_tchadien` devient `Traduction (arabe tchadien)`.
+
+Le fichier Excel est ensuite généré avec `openpyxl`.
+
+Le classeur comporte une feuille nommée `Dictionnaire`, des en-têtes en gras et des largeurs de colonnes adaptées à la lecture.
 
 ## 4. Modes d'utilisation
 
-### 4.1 Mode ligne de commande
+Le pipeline propose deux modes d'utilisation : la ligne de commande et l'interface Web.
 
-Le point d'entrée est `main.py`.
+### 4.1. Mode ligne de commande (CLI)
 
-Commande générale :
+Le fichier `main.py` permet d'exécuter directement le traitement depuis un terminal.
 
-```bash
-python pipeline/main.py document.pdf resultat.xlsx --config pipeline/config.yaml
-```
-
-Pour limiter le nombre de blocs traités :
+**Syntaxe générale :**
 
 ```bash
-python pipeline/main.py document.pdf resultat.xlsx --config pipeline/config.yaml --max-chunks 10
+python pipeline/main.py fichier_entree.pdf fichier_sortie.xlsx --config pipeline/config.yaml
 ```
 
-Le mode CLI permet de choisir le document source, le fichier Excel de sortie, le fichier de configuration et éventuellement le nombre maximal de blocs.
-
-### 4.2 Mode Web
-
-Le serveur Web est défini dans `app.py`.
-
-Depuis le répertoire `pipeline/` :
+**Exemple avec un PDF :**
 
 ```bash
-python app.py
+python pipeline/main.py dictionnaire.pdf dictionnaire_extrait.xlsx --config pipeline/config.yaml
 ```
 
-L'application est configurée pour être accessible sur :
+**Exemple avec un fichier texte :**
 
-`http://localhost:5000`
+```bash
+python pipeline/main.py dictionnaire.txt dictionnaire_extrait.xlsx --config pipeline/config.yaml
+```
 
-L'utilisateur peut déposer un document, lancer l'extraction, consulter un aperçu des résultats et télécharger le fichier Excel.
+**Limiter le traitement à deux blocs pour un test :**
 
-## 5. Configuration
+```bash
+python pipeline/main.py dictionnaire.pdf test.xlsx --config pipeline/config.yaml --max-chunks 2
+```
 
-### 5.1 Configuration YAML
+L'option `--max-chunks` permet de limiter le nombre de blocs transmis aux modèles de langage. Elle est utile pour effectuer des essais sans traiter l'intégralité du document.
 
-Le fichier `config.example.yaml` fournit un exemple de configuration des fournisseurs.
+Le chemin de configuration est relatif au répertoire depuis lequel la commande est exécutée. Il est donc préférable de préciser explicitement `--config`.
 
-Il permet de renseigner :
+### 4.2. Mode interface Web
 
-- Le nom du fournisseur.
-- Son état d'activation.
-- L'URL de l'API.
-- La clé API.
-- Le modèle utilisé.
-- Les paramètres de tentatives, de délai d'attente et de fréquence des requêtes.
+Une interface Web développée avec Flask permet d'utiliser le pipeline sans passer directement par les commandes du terminal.
 
-Le fichier réel `config.yaml` doit être créé localement et ne doit pas être publié avec de véritables clés API.
+Depuis la racine du projet :
 
-### 5.2 Variables d'environnement
+```bash
+python pipeline/app.py
+```
 
-Le mode Web charge les clés API depuis un fichier `.env`.
+L'application est accessible à l'adresse :
 
-Exemples de noms de variables :
+```text
+http://127.0.0.1:5000
+```
+
+Le traitement se déroule de la manière suivante :
+
+1. Sélection ou dépôt d'un fichier PDF ou TXT.
+2. Envoi du document au serveur Flask.
+3. Lecture du document et extraction des données par LLM.
+4. Génération du fichier Excel.
+5. Affichage du nombre d'entrées extraites et des erreurs.
+6. Présentation d'un aperçu des 50 premières entrées.
+7. Téléchargement du fichier Excel.
+
+L'application limite la taille des fichiers envoyés à 20 Mo.
+
+Les fichiers générés sont enregistrés dans un répertoire temporaire du système. Le nom du fichier est généré automatiquement et le téléchargement est proposé à travers une route dédiée.
+
+## 5. Installation et dépendances
+
+Le pipeline utilise Python et plusieurs bibliothèques externes.
+
+Les dépendances déclarées dans `pipeline/requirements.txt` comprennent :
+
+| Bibliothèque | Utilisation |
+|---|---|
+| `pandas` | Manipulation des données tabulaires |
+| `openpyxl` | Création des fichiers Excel |
+| `openai` | Communication avec les API compatibles OpenAI |
+| `pdfplumber` | Extraction du contenu des PDF |
+| `pyyaml` | Lecture des fichiers de configuration YAML |
+| `python-dotenv` | Chargement des variables d'environnement |
+| `flask` | Interface Web du pipeline |
+
+Le fichier de dépendances contient également `streamlit`, bien que l'interface Web actuellement examinée soit développée avec Flask.
+
+### Installation
+
+Depuis la racine du projet, après activation de l'environnement virtuel :
+
+```bash
+pip install -r pipeline/requirements.txt
+```
+
+Il est recommandé de vérifier que les dépendances sont correctement installées avant de lancer le pipeline.
+
+## 6. Configuration des fournisseurs LLM
+
+Le pipeline utilise deux mécanismes de configuration selon le mode d'exécution.
+
+### 6.1. Configuration YAML pour le mode CLI
+
+Le fichier `pipeline/config.example.yaml` constitue un modèle de configuration.
+
+Il doit être copié sous le nom `config.yaml`, puis renseigné avec les informations des fournisseurs.
+
+Exemple :
+
+```yaml
+providers:
+  - name: groq-1
+    enabled: true
+    base_url: "https://api.groq.com/openai/v1"
+    api_key: "VOTRE_CLE_GROQ"
+    model: "llama-3.3-70b-versatile"
+
+  - name: groq-2
+    enabled: false
+    base_url: "https://api.groq.com/openai/v1"
+    api_key: "VOTRE_DEUXIEME_CLE_GROQ"
+    model: "llama-3.3-70b-versatile"
+
+settings:
+  max_retries_per_provider: 2
+  timeout_seconds: 60
+  requests_per_minute_per_key: 28
+```
+
+Les principaux paramètres sont :
+
+- `name` : nom du fournisseur ;
+- `enabled` : activation ou désactivation du fournisseur ;
+- `base_url` : adresse de l'API ;
+- `api_key` : clé d'accès ;
+- `model` : modèle de langage utilisé ;
+- `max_retries_per_provider` : nombre maximal de tentatives par fournisseur ;
+- `timeout_seconds` : délai maximal d'attente ;
+- `requests_per_minute_per_key` : fréquence cible des requêtes par clé.
+
+Les fournisseurs activés sont utilisés par le mécanisme de rotation.
+
+**Sécurité :** les clés API réelles ne doivent pas être publiées dans le dépôt Git. Le fichier contenant les secrets doit être exclu du suivi Git.
+
+### 6.2. Configuration par variables d'environnement pour Flask
+
+L'interface Web utilise `config.py` pour construire la liste des fournisseurs à partir des variables d'environnement.
+
+Les clés sont recherchées sous les noms suivants :
+
+```text
+GROQ_API_KEY_1
+GROQ_API_KEY_2
+GROQ_API_KEY_3
+```
+
+Exemple de fichier `.env` placé à la racine du projet :
 
 ```env
-GROQ_API_KEY_1=votre_cle_api
-GROQ_API_KEY_2=votre_deuxieme_cle
+GROQ_API_KEY_1=votre_cle_groq_1
+GROQ_API_KEY_2=votre_cle_groq_2
 ```
 
-## 6. Interface Web
+Le module `python-dotenv` permet de charger ces variables au démarrage de l'application Flask.
 
-L'interface permet de :
+Le modèle utilisé par défaut est :
 
-- Sélectionner ou déposer un fichier PDF ou TXT.
-- Choisir un fournisseur affiché dans la liste.
-- Activer ou désactiver l'option OCR affichée.
-- Lancer l'extraction.
-- Visualiser le nombre d'entrées et d'erreurs.
-- Consulter un aperçu des résultats.
-- Télécharger le fichier Excel.
+```text
+llama-3.3-70b-versatile
+```
 
-L'aperçu est limité aux 50 premières entrées retournées par le serveur.
+Les paramètres de fonctionnement sont définis dans `load_settings()`.
 
-## 7. Limites et points de vigilance
+**Différence à retenir :** le mode CLI charge directement un fichier YAML, tandis que l'interface Flask utilise les variables d'environnement. Les deux mécanismes sont distincts dans l'implémentation actuelle.
 
-L'analyse du code source fait apparaître plusieurs limites :
+## 7. Interface Web
 
-- **OCR :** le lecteur PDF examiné ne contient pas de mécanisme OCR. La case OCR de l'interface ne suffit donc pas à démontrer que cette fonctionnalité est opérationnelle.
-- **Sélection du fournisseur :** l'interface transmet un choix de fournisseur, mais le backend examiné ne semble pas exploiter ce paramètre.
-- **Déduplication :** lorsque plusieurs traductions correspondent à une même clé française, le système conserve la traduction la plus longue au lieu de fusionner les différentes variantes.
-- **PDF scannés :** sans OCR effectif, les documents contenant uniquement des images ne peuvent pas être correctement lus.
-- **Formats acceptés :** le lecteur prend en charge PDF, TXT et Markdown, mais l'interface Web limite la sélection aux PDF et TXT.
-- **Dépendances :** le fichier `requirements.txt` doit être vérifié, car le serveur Web importe Flask alors que cette dépendance n'apparaît pas dans le fichier examiné.
-- **Sécurité :** le serveur Web est configuré avec le mode debug activé. Ce paramètre ne convient pas à un déploiement en production.
+L'interface utilisateur est définie dans `pipeline/templates/index.html`.
 
-Ces observations décrivent le code analysé et ne constituent pas une validation de toutes les fonctionnalités en environnement réel.
+Elle repose sur HTML, CSS et JavaScript, sans framework frontend spécifique.
 
-## 8. Résultat attendu
+Elle comprend les éléments suivants :
 
-La pipeline V1 produit un fichier Excel structuré à partir d'un document source.
+**Zone de dépôt**
 
-Ce fichier constitue une première base de données lexicale exploitable pour la constitution et l'enrichissement des ressources linguistiques du projet Chadian Arabic NLP.
+Permet de sélectionner un document depuis l'ordinateur ou de le déposer directement dans la zone prévue.
+
+**Lancement du traitement**
+
+Le bouton de lancement envoie le fichier au serveur à travers une requête HTTP POST vers `/process`.
+
+**Suivi et gestion des erreurs**
+
+L'interface affiche un indicateur de traitement et présente les messages d'erreur retournés par le serveur.
+
+**Aperçu des résultats**
+
+Après une extraction réussie, les correspondances linguistiques sont présent

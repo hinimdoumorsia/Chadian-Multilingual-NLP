@@ -1,5 +1,6 @@
+
 site_name: Chadian Arabic NLP
-site_description: Documentation technique du projet de traitement automatique des ressources linguistiques tchadiennes.
+site_description: Documentation du projet de traitement automatique des ressources linguistiques tchadiennes.
 site_author: Équipe Chadian Arabic NLP
 
 theme:
@@ -13,5 +14,24 @@ theme:
 
 nav:
   - Accueil: index.md
+
+  - Langues:
+      - Présentation: langues/index.md
+      - Arabe tchadien: langues/arabe-tchadien.md
+      - Gouran (Dazaga): langues/gouran.md
+      - Kanembou: langues/kanembou.md
+
   - Pipelines:
       - Pipeline V1: pipelines/pipeline-v1.md
+      - Pipeline V2: pipelines/pipeline-v2.md
+      - Extracteur Gouran: pipelines/extracteur-gouran.md
+
+  - Architecture technique:
+      - Vue d'ensemble: architecture.md
+
+  - Utilisation:
+      - Installation et configuration: installation.md
+  - Évolution du projet:
+      - Perspectives: perspectives.md
+  - Contribution:
+      - Guide de contribution: contribution.md

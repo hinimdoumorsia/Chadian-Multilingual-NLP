@@ -1,0 +1,48 @@
+# Environnements virtuels Python
+.venv/
+venv/
+env/
+
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Fichiers temporaires
+*.log
+*.tmp
+*.bak
+.DS_Store
+
+# Résultats générés
+output/
+outputs/
+
+# Configuration locale
+config.yaml
+pipeline/config.yaml
+
+# Documentation générée
+site/
+
+# IDE
+.vscode/
+.idea/
+Extractor/hello
+
+# Fichiers temporaires et résultats de Pipeline V2
+pipeline-v2/temp/
+pipeline-v2/output/
+
+# Fichiers temporaires Excel
+~$*

@@ -9,9 +9,10 @@ import os
 from PyPDF2 import PdfReader, PdfWriter
 
 # === CHEMIN DU FICHIER ===
-PDF_PATH = r"Dictionnaire-Dazaga_2023.pdf"
-OUTPUT_DIR = os.path.join(os.path.dirname(PDF_PATH), "pdf_Gouran")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+PDF_PATH = os.path.join(BASE_DIR, "Gouran", "Dictionnaire-Dazaga_2023.pdf")
+OUTPUT_DIR = os.path.join(BASE_DIR, "Gouran", "pdf_Gouran")
 # === CRÉER LE DOSSIER DE SORTIE ===
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -34,7 +35,7 @@ for i in range(nb_fichiers):
         writer.add_page(reader.pages[j])
     
     # Nom du fichier : dictionnaire_visuel_part_001.pdf
-    nom_fichier = f"dict_Gouran-Français_{i+1:03d}.pdf"
+    nom_fichier = f"Dictionnaire-Dazaga-Français_{i+1:03d}.pdf"
     chemin_sortie = os.path.join(OUTPUT_DIR, nom_fichier)
     
     with open(chemin_sortie, "wb") as f:

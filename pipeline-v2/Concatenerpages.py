@@ -19,21 +19,21 @@ import pandas as pd
 # ------------------------------------------------------------------
 # CONFIGURATION - modifie si besoin
 # ------------------------------------------------------------------
-INPUT_FOLDER = r"C:\Users\Alif computer\Desktop\projet technologie web\Tchad-langue-project\Chadian-Arabic-NLP\pipeline-v2\output"
+INPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+
 OUTPUT_FILE = os.path.join(INPUT_FOLDER, "dictionnaire_complet.xlsx")
-
-# Pattern des fichiers à concaténer : page_1_1.xlsx, page_2_2.xlsx, ..., page_79_79.xlsx
 FILE_PATTERN = os.path.join(INPUT_FOLDER, "page_*_*.xlsx")
-
 
 def extract_page_number(filepath):
     """Extrait le premier numéro de page du nom de fichier pour trier correctement
     (évite un tri alphabétique où page_10 viendrait avant page_2)."""
     filename = os.path.basename(filepath)
     match = re.search(r"page_(\d+)_(\d+)\.xlsx", filename)
+
     if match:
         return int(match.group(1))
-    return float("inf")  # fichiers non conformes en fin de liste
+
+    return float("inf")
 
 
 def main():
