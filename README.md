@@ -21,7 +21,7 @@ Le projet est ouvert aux contributions des chercheurs, développeurs, linguistes
 
 
 ## Documentation officielle
-Pour accéder à la documentation technique complète du projet, suivez ce lien : 
+Pour accéder à la documentation technique complète du projet, suivez ce lien(elle est encore en cours donc vous n'y trouverai pas grande chose juste les bases) : 
 [Chadian Arabic NLP Documentation](https://chadian-arabic-nlp.readthedocs.io/en/latest/)
 
 
