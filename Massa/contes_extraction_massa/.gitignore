@@ -1,0 +1,5 @@
+.env
+__pycache__/
+*.pyc
+outputs/
+contes_Masa_GOULARD_1.pdf

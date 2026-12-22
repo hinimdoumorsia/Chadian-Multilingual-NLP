@@ -1,0 +1,8 @@
+Numéro de page : {page_number}
+
+Texte reconnu par l'OCR :
+<<<
+{raw_text}
+>>>
+
+Structure ce texte en tableau JSON (clés : massa, francais, pagesource, validation) en respectant les règles.

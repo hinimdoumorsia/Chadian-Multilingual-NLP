@@ -46,3 +46,9 @@ Ce projet est **ouvert aux contributeurs volontaires** : amélioration du pipeli
 Proprietary License – All Rights Reserved
 
 **NB:** Le contenu de ce projet ne peut être publié, copié, partagé ou redistribué sans l’autorisation préalable du mainteneur. Les contributions au projet restent autorisées.
+
+
+
+# exemple de lancement 
+
+python cli.py "contes_Masa_GOULARD_1.pdf" --pages 1 --raw --out outputs\test_page1.xlsx
