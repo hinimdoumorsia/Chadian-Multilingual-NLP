@@ -19,6 +19,16 @@ PROMPT_TABLE = (
 )
 PROMPT_OCR = "Transcris tout le texte visible, ligne par ligne, sans commentaire ni traduction."
 
+PROMPT_COLONNE = (
+    "Cette image est UNE colonne d'un tableau (texte seul). Transcris-la fidèlement, une ligne de sortie "
+    "par ligne visible, dans l'ordre, de haut en bas. N'omets aucune ligne, n'en fusionne aucune, n'en "
+    "coupe aucune, ne traduis pas, ne corrige pas, ne tronque pas la fin des mots. Ne laisse aucune ligne "
+    "vide. Les guillemets sont des guillemets typographiques (“ ” « »), jamais le signe ~. "
+    "Caractères spéciaux : écris ɗ (d à crochet) quand la lettre a un crochet, d sinon ; ŋ pour le n à "
+    "queue ; ʼ ou ’ pour l'apostrophe ; garde les chiffres de notes en exposant. Le l reste un l simple "
+    "(jamais ł). Réponds uniquement par le texte."
+)
+
 
 def _headers():
     h = {}
@@ -39,15 +49,23 @@ class RemoteHTTPVision(BaseVisionModel):
             image = image.resize((int(w * r), int(h * r)), Image.LANCZOS)
         return image
 
+    def _prompt(self, task: str = None) -> str:
+        t = task or settings.vision_task
+        if t.startswith("colonne"):
+            n = t.split(":", 1)[1] if ":" in t else ""
+            extra = (f" Cette colonne contient exactement {n} lignes de texte : ta réponse doit contenir "
+                     f"exactement {n} lignes." if n.isdigit() else "")
+            return PROMPT_COLONNE + extra
+        return PROMPT_OCR if t == "ocr" else PROMPT_TABLE
+
     def _extract_groq(self, image: Image.Image, task: str = None) -> str:
         buf = io.BytesIO()
         image.save(buf, format="JPEG", quality=92)
         b64 = base64.b64encode(buf.getvalue()).decode()
-        prompt = PROMPT_OCR if (task or settings.vision_task) == "ocr" else PROMPT_TABLE
         payload = {
             "model": settings.groq_vision_model,
             "messages": [{"role": "user", "content": [
-                {"type": "text", "text": prompt},
+                {"type": "text", "text": self._prompt(task)},
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
             ]}],
             "temperature": 0,
